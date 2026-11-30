@@ -9,6 +9,7 @@ import WorkoutDetail from './pages/WorkoutDetail'
 import Exercises from './pages/Exercises'
 import ExerciseDetail from './pages/ExerciseDetail'
 import Plan from './pages/Plan'
+import Week from './pages/Week'
 import Settings from './pages/Settings'
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/exercises" element={<Exercises />} />
           <Route path="/exercises/:exerciseId" element={<ExerciseDetail />} />
           <Route path="/plan" element={<Plan />} />
+          <Route path="/week" element={<Week />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Home />} />
         </Routes>
@@ -42,6 +44,7 @@ export default function App() {
           <NavLink to="/history">History</NavLink>
           <NavLink to="/exercises">Exercises</NavLink>
           <NavLink to="/plan">Plan</NavLink>
+          <NavLink to="/week">Week</NavLink>
           <NavLink to="/settings">More</NavLink>
         </nav>
       )}
