@@ -19,6 +19,8 @@ export interface Exercise {
   animation: string | null
   /** The person's own machine settings for this exercise. */
   setup_note: string | null
+  /** Muscles trained, for the weekly volume tab. */
+  muscles: { primary?: string[]; secondary?: string[] } | null
 }
 
 export interface Guide {

@@ -11,7 +11,8 @@ const OUT = process.env.SHOT_DIR ?? 'shots'
 fs.mkdirSync(OUT, { recursive: true })
 
 // ---------- mock database ----------
-const ex = (id, name, kind, load_note = null, reps_note = null, swap_group = null, only_at = null) => ({ id, name, kind, load_note, reps_note, archived: false, swap_group, only_at, guide: null, animation: null, setup_note: null })
+const MUSCLES = { 'e-incline': { primary: ['chest'], secondary: ['front_delts', 'triceps'] }, 'e-tricep': { primary: ['triceps'] } }
+const ex = (id, name, kind, load_note = null, reps_note = null, swap_group = null, only_at = null) => ({ id, name, kind, load_note, reps_note, archived: false, swap_group, only_at, guide: null, animation: null, setup_note: null, muscles: MUSCLES[id] ?? null })
 const exercises = [
   { ...ex('e-incline', 'Incline Dumbbell Press', 'weighted', 'per hand', null, 'chest'),
     guide: { summary: 'Demo guide.', setup: ['Set the bench to a low incline.'], how: ['Press up.', 'Lower slowly.'], focus: ['Elbows under wrists.'] },
@@ -91,6 +92,8 @@ function applyFilters(rows, params) {
   for (const [k, v] of params) {
     if (skip.has(k)) continue
     if (v.startsWith('eq.')) out = out.filter((r) => String(r[k]) === v.slice(3))
+    else if (v.startsWith('gte.')) out = out.filter((r) => String(r[k]) >= v.slice(4))
+    else if (v.startsWith('lte.')) out = out.filter((r) => String(r[k]) <= v.slice(4))
     else if (v.startsWith('neq.')) out = out.filter((r) => String(r[k]) !== v.slice(4))
     else if (v.startsWith('in.(')) {
       const list = v.slice(4, -1).split(',')
@@ -458,6 +461,32 @@ await step('an archived routine can be permanently deleted with its logged worko
   assert.ok(!workouts.some((w) => w.id === 'w-doomed'), 'its workout deleted too')
   assert.ok(workouts.some((w) => w.id === 'w-old'), 'other routines workouts untouched')
   assert.ok(routines.some((r) => r.id === 'r-mon'), 'other routines untouched')
+})
+
+await step('Week tab tallies sets per muscle for the current week', async () => {
+  const d = new Date()
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  workouts.push({ id: 'w-week', routine_id: 'r-mon', performed_on: today, location: 'home', status: 'completed', notes: null, created_at: `${today}T12:00:00Z`, completed_at: null })
+  for (let i = 1; i <= 3; i++) sets.push(mkSet('w-week', 'e-incline', i, 35, 10, today))
+  sets.push(mkSet('w-week', 'e-tricep', 1, 20, 12, today))
+  // Earlier steps may have logged sets today too: expected values come from the mock data itself.
+  const todays = new Set(workouts.filter((w) => w.performed_on === today).map((w) => w.id))
+  const count = (id) => sets.filter((x) => todays.has(x.workout_id) && x.exercise_id === id).length
+  const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
+  const chestSets = count('e-incline')
+  const tricepsSets = count('e-tricep') + 0.5 * count('e-incline')
+  await page.getByRole('link', { name: 'Week' }).click()
+  await page.getByText('This week').waitFor()
+  const chest = page.locator('.vol-row', { hasText: 'Chest' })
+  await chest.getByText(`${fmt(chestSets)} sets`).waitFor()
+  await page.locator('.vol-row', { hasText: 'Triceps' }).getByText(`${fmt(tricepsSets)} sets`).waitFor()
+  await page.locator('.vol-row', { hasText: 'Lats' }).getByText('Under floor').waitFor()
+  await chest.locator('button').click()
+  await page.getByText(`Incline Dumbbell Press: ${chestSets} set`).waitFor()
+  assert.ok((await page.getByTestId('week-summary').innerText()).includes('Under 4 sets'), 'summary lists low muscles')
+  await page.getByRole('button', { name: 'Previous week' }).click()
+  await page.getByText('Last week').waitFor()
+  await page.locator('.vol-row', { hasText: 'Chest' }).getByText('0 sets').waitFor()
 })
 
 await step('no runtime errors in the browser', async () => {

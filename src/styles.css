@@ -74,7 +74,7 @@ body {
 }
 .tabbar a {
   flex: 1; display: flex; align-items: center; justify-content: center;
-  color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600;
+  color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
 }
 .tabbar a.active { color: var(--accent); }
 
@@ -229,3 +229,22 @@ details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .fig.far { opacity: 0.38; }
 .fig-fill { fill: var(--text); fill: color-mix(in srgb, var(--text) 78%, var(--muted)); }
 .halo { stroke: var(--surface); }
+
+/* Week tab */
+.week-nav { align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.week-range { text-align: center; }
+.vol-row { padding: 10px 12px; margin-bottom: 8px; }
+.vol-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer; }
+.vol-name { flex: 1; font-weight: 600; }
+.vol-count { color: var(--muted); font-size: 14px; }
+.vol-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.vol-chip.vol-low { color: var(--danger); }
+.vol-chip.vol-building { color: #b7791f; }
+.vol-chip.vol-on-target { color: var(--accent); }
+.vol-bar { position: relative; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--border); }
+.vol-fill { height: 100%; border-radius: 4px; }
+.vol-fill.vol-low { background: var(--danger); }
+.vol-fill.vol-building { background: #d69e2e; }
+.vol-fill.vol-on-target { background: var(--accent); }
+.vol-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--muted); opacity: .6; }
+.vol-parts { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
