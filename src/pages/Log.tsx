@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import GuideSheet from '../components/GuideSheet'
 import HistoryStrip from '../components/HistoryStrip'
+import ReminderDialog from '../components/ReminderDialog'
 import { formatDate } from '../lib/dates'
 import { parseEntry } from '../lib/entry'
 import { fmtNum, formatSet, groupSessions, suggestedWeight, type HistorySet } from '../lib/history'
@@ -290,6 +291,18 @@ function LogInner({ workoutId }: { workoutId: string }) {
   const step = currentIdx >= 0 ? steps[currentIdx] : undefined
   const exId = step ? effectiveExerciseId(step.slot, subs) : ''
   const exercise = step ? exercises.get(exId) : undefined
+
+  async function acknowledgeReminder(id: string) {
+    // Hide it right away; if saving fails it simply shows again next time.
+    setExercises((prev) => {
+      const next = new Map(prev)
+      const cur = next.get(id)
+      if (cur) next.set(id, { ...cur, reminder: null })
+      return next
+    })
+    const { error: e } = await supabase.from('exercises').update({ reminder: null }).eq('id', id)
+    if (e) setError(`Could not clear the reminder: ${e.message}`)
+  }
 
   const sessions = useMemo(
     () =>
@@ -676,6 +689,14 @@ function LogInner({ workoutId }: { workoutId: string }) {
           <button className="link danger" onClick={() => void discard()}>Discard workout</button>
         </div>
       </div>
+
+      {step && exercise?.reminder && (
+        <ReminderDialog
+          exerciseName={exercise.name}
+          text={exercise.reminder}
+          onAcknowledge={() => void acknowledgeReminder(exercise.id)}
+        />
+      )}
 
       {guideId && exercises.get(guideId) && (
         <GuideSheet

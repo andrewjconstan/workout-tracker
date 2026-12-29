@@ -12,7 +12,7 @@ fs.mkdirSync(OUT, { recursive: true })
 
 // ---------- mock database ----------
 const MUSCLES = { 'e-incline': { primary: ['chest'], secondary: ['front_delts', 'triceps'] }, 'e-tricep': { primary: ['triceps'] } }
-const ex = (id, name, kind, load_note = null, reps_note = null, swap_group = null, only_at = null) => ({ id, name, kind, load_note, reps_note, archived: false, swap_group, only_at, guide: null, animation: null, setup_note: null, muscles: MUSCLES[id] ?? null })
+const ex = (id, name, kind, load_note = null, reps_note = null, swap_group = null, only_at = null) => ({ id, name, kind, load_note, reps_note, archived: false, swap_group, only_at, guide: null, animation: null, setup_note: null, muscles: MUSCLES[id] ?? null, reminder: null })
 const exercises = [
   { ...ex('e-incline', 'Incline Dumbbell Press', 'weighted', 'per hand', null, 'chest'),
     guide: { summary: 'Demo guide.', setup: ['Set the bench to a low incline.'], how: ['Press up.', 'Lower slowly.'], focus: ['Elbows under wrists.'] },
@@ -487,6 +487,22 @@ await step('Week tab tallies sets per muscle for the current week', async () => 
   await page.getByRole('button', { name: 'Previous week' }).click()
   await page.getByText('Last week').waitFor()
   await page.locator('.vol-row', { hasText: 'Chest' }).getByText('0 sets').waitFor()
+})
+
+await step('a one-time exercise reminder shows once and is cleared when acknowledged', async () => {
+  const incline = exercises.find((e) => e.id === 'e-incline')
+  incline.reminder = 'Increase the weight this time.'
+  await page.getByRole('link', { name: 'Today' }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await page.locator('.card', { hasText: 'Push focus' }).getByRole('button', { name: /Start/ }).click()
+  const dialog = page.getByRole('alertdialog')
+  await dialog.getByText('Increase the weight this time.').waitFor({ timeout: 10000 })
+  await dialog.getByRole('button', { name: 'Got it' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await eventually(async () => incline.reminder === null, 'reminder cleared in the database')
+  await page.reload()
+  await exName().filter({ hasText: 'Incline Dumbbell Press' }).waitFor({ timeout: 10000 })
+  assert.equal(await page.getByRole('alertdialog').count(), 0, 'reminder does not come back')
 })
 
 await step('no runtime errors in the browser', async () => {

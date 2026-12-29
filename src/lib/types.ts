@@ -15,6 +15,8 @@ export interface Exercise {
   only_at: Location | null
   /** How-to content shown in the guide sheet while logging. */
   guide: Guide | null
+  /** One-time reminder shown when the exercise comes up; cleared once acknowledged. */
+  reminder: string | null
   /** Key of a drawn animation (see components/ExerciseAnimation). */
   animation: string | null
   /** The person's own machine settings for this exercise. */

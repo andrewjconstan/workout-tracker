@@ -248,3 +248,13 @@ details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .vol-fill.vol-on-target { background: var(--accent); }
 .vol-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--muted); opacity: .6; }
 .vol-parts { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+
+/* One-time exercise reminder */
+.reminder-backdrop { align-items: center; padding: 20px; }
+.reminder {
+  width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; padding: 20px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  animation: sheet-up 0.22s ease-out;
+}
+.reminder h2 { margin: 0; font-size: 19px; }
+.reminder p { margin: 0; font-size: 17px; line-height: 1.4; }
