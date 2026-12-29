@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildSteps, effectiveExerciseId, finisherSlots, findCurrentIndex } from './steps'
+import { buildSteps, effectiveExerciseId, finisherSlots, findCurrentIndex, setNumbersForSteps } from './steps'
 import type { RoutineSlot } from './types'
 
 let n = 0
@@ -67,4 +67,28 @@ test('current index skips done and skipped steps', () => {
   assert.equal(findCurrentIndex(steps, (s) => done.has(s.key), new Set()), 1)
   assert.equal(findCurrentIndex(steps, (s) => done.has(s.key), new Set(['b:1'])), 2)
   assert.equal(findCurrentIndex(steps, () => true, new Set()), -1)
+})
+
+test('set numbers are plain rounds when no exercise repeats', () => {
+  const a = slot({ id: 'a', position: 1, exercise_id: 'x' })
+  const b = slot({ id: 'b', position: 2, exercise_id: 'y' })
+  const nums = setNumbersForSteps(buildSteps([a, b], 'office'), {})
+  assert.deepEqual([...nums.values()], [1, 1, 2, 2, 3, 3])
+})
+
+test('a swapped-in exercise that is planned in a later slot gets its own set numbers', () => {
+  const rear = slot({ id: 'rear', superset_group: 3, position: 2, exercise_id: 'rear-fly' })
+  const tri = slot({ id: 'tri', superset_group: 4, position: 1, exercise_id: 'tricep' })
+  const subs = { rear: 'tricep' }
+  const steps = buildSteps([rear, tri], 'office')
+  const nums = setNumbersForSteps(steps, subs)
+  assert.deepEqual(steps.filter((s) => s.slot.id === 'rear').map((s) => nums.get(s.key)), [1, 2, 3])
+  assert.deepEqual(steps.filter((s) => s.slot.id === 'tri').map((s) => nums.get(s.key)), [51, 52, 53])
+})
+
+test('repeats in the same superset group interleave without colliding', () => {
+  const a = slot({ id: 'a', position: 1, exercise_id: 'x' })
+  const b = slot({ id: 'b', position: 2, exercise_id: 'x' })
+  const nums = setNumbersForSteps(buildSteps([a, b], 'office'), {})
+  assert.deepEqual([...nums.values()], [1, 51, 2, 52, 3, 53])
 })

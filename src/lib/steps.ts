@@ -68,3 +68,29 @@ export function findCurrentIndex(
 ): number {
   return steps.findIndex((s) => !isDone(s) && !skipped.has(s.key))
 }
+
+/** Gap between the set numbers of two slots that end up with the same exercise in one workout. */
+export const SET_NUMBER_STRIDE = 50
+
+/**
+ * The set number each step is stored under. Sets are keyed by (workout, exercise, block, set number),
+ * so when a swap puts the same exercise in two slots of one workout, the second slot would
+ * collide with the first and both would look done after one set. Each repeat occurrence of an
+ * exercise gets its own range (1-, 51-, 101-...), so the slots log independently. The first
+ * occurrence is plain 1, 2, 3, the same as before.
+ */
+export function setNumbersForSteps(steps: Step[], subs: Record<string, string>): Map<string, number> {
+  const slotsByExercise = new Map<string, string[]>()
+  for (const st of steps) {
+    const id = effectiveExerciseId(st.slot, subs)
+    const list = slotsByExercise.get(id) ?? []
+    if (!list.includes(st.slot.id)) list.push(st.slot.id)
+    slotsByExercise.set(id, list)
+  }
+  const out = new Map<string, number>()
+  for (const st of steps) {
+    const list = slotsByExercise.get(effectiveExerciseId(st.slot, subs)) ?? []
+    out.set(st.key, st.round + SET_NUMBER_STRIDE * Math.max(0, list.indexOf(st.slot.id)))
+  }
+  return out
+}

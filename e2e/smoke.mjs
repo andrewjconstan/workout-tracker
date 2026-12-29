@@ -505,6 +505,34 @@ await step('a one-time exercise reminder shows once and is cleared when acknowle
   assert.equal(await page.getByRole('alertdialog').count(), 0, 'reminder does not come back')
 })
 
+await step('swapping in an exercise that is planned later keeps both slots independent', async () => {
+  await page.getByRole('link', { name: 'Exit' }).click().catch(() => page.getByRole('button', { name: 'Exit' }).click())
+  await page.getByRole('link', { name: 'Today' }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  const before = new Set(workouts.map((w) => w.id))
+  await page.locator('.card', { hasText: 'Push focus' }).getByRole('button', { name: /Start/ }).click()
+  await exName().filter({ hasText: 'Incline Dumbbell Press' }).waitFor({ timeout: 10000 })
+  // The lunge is also planned as the partner of this slot. Swap the first slot to it.
+  await page.getByRole('button', { name: 'Swap exercise' }).click()
+  await page.getByLabel(/Do this instead/).selectOption('e-lunge')
+  await exName().filter({ hasText: 'Dumbbell Weighted Lunge' }).waitFor()
+  await weightInput().fill('20')
+  await repsInput().fill('10')
+  await page.getByRole('button', { name: 'Next' }).click()
+  // The partner slot is still the lunge and is not marked done by the first slot's set.
+  await exName().filter({ hasText: 'Dumbbell Weighted Lunge' }).waitFor()
+  await weightInput().fill('25')
+  await repsInput().fill('9')
+  await page.getByRole('button', { name: 'Next' }).click()
+  const wk = workouts.find((w) => !before.has(w.id))
+  await eventually(
+    async () => sets.filter((x) => x.workout_id === wk.id && x.exercise_id === 'e-lunge').length === 2,
+    'two lunge sets recorded for the two slots',
+  )
+  const nums = sets.filter((x) => x.workout_id === wk.id && x.exercise_id === 'e-lunge').map((x) => x.set_number).sort((a, b) => a - b)
+  assert.deepEqual(nums, [1, 51], 'second slot is stored in its own range')
+})
+
 await step('no runtime errors in the browser', async () => {
   assert.deepEqual(pageErrors, [])
 })
