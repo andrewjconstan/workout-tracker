@@ -10,7 +10,7 @@ import { clearPending, enqueue, loadPending, type PendingSet } from '../lib/pend
 import { HISTORY_SELECT, toHistory, toSetRow } from '../lib/queries'
 import { REST_HINTS_KEY, restHintText } from '../lib/hints'
 import { suggestSwaps } from '../lib/swap'
-import { buildSteps, effectiveExerciseId, finisherSlots, findCurrentIndex } from '../lib/steps'
+import { buildSteps, effectiveExerciseId, finisherSlots, findCurrentIndex, setNumbersForSteps } from '../lib/steps'
 import { useLocalState } from '../lib/storage'
 import { supabase } from '../lib/supabase'
 import type { Block, Exercise, Routine, RoutineSlot, SetRow, Workout } from '../lib/types'
@@ -279,10 +279,12 @@ function LogInner({ workoutId }: { workoutId: string }) {
   const finishers = useMemo(() => finisherSlots(slots, location), [slots, location])
   const setsByKey = useMemo(() => new Map(sets.map((s) => [setKey(s.exercise_id, s.block, s.set_number), s])), [sets])
 
+  const setNumbers = useMemo(() => setNumbersForSteps(steps, subs), [steps, subs])
+
   const isDone = useCallback(
-    (step: { slot: RoutineSlot; round: number }) =>
-      setsByKey.has(setKey(effectiveExerciseId(step.slot, subs), 'superset', step.round)),
-    [setsByKey, subs],
+    (step: { key: string; slot: RoutineSlot; round: number }) =>
+      setsByKey.has(setKey(effectiveExerciseId(step.slot, subs), 'superset', setNumbers.get(step.key) ?? step.round)),
+    [setsByKey, subs, setNumbers],
   )
 
   const skippedSet = useMemo(() => new Set(skipped), [skipped])
@@ -326,7 +328,7 @@ function LogInner({ workoutId }: { workoutId: string }) {
     if (changed) touched.current = false
     else if (touched.current) return
 
-    const existing = setsByKey.get(setKey(exId, 'superset', step.round))
+    const existing = setsByKey.get(setKey(exId, 'superset', setNumbers.get(step.key) ?? step.round))
     if (existing) {
       setWeight(existing.weight === null ? '' : fmtNum(existing.weight))
       setReps(existing.reps === null ? '' : String(existing.reps))
@@ -367,7 +369,7 @@ function LogInner({ workoutId }: { workoutId: string }) {
       workout_id: workoutId,
       exercise_id: exId,
       block: 'superset',
-      set_number: step.round,
+      set_number: setNumbers.get(step.key) ?? step.round,
       weight: parsed.entry.weight,
       reps: parsed.entry.reps,
       marker: parsed.entry.marker,
@@ -649,7 +651,7 @@ function LogInner({ workoutId }: { workoutId: string }) {
             {steps.map((s) => {
               const id = effectiveExerciseId(s.slot, subs)
               const ex = exercises.get(id)
-              const row = setsByKey.get(setKey(id, 'superset', s.round))
+              const row = setsByKey.get(setKey(id, 'superset', setNumbers.get(s.key) ?? s.round))
               const isSkipped = !row && skippedSet.has(s.key)
               return (
                 <li key={s.key} className={isSkipped ? 'skipped' : ''} onClick={() => setFocusKey(s.key)}>
