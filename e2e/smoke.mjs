@@ -503,8 +503,10 @@ await step('a one-time exercise reminder shows once and is cleared when acknowle
   await page.reload()
   await exName().filter({ hasText: 'Incline Dumbbell Press' }).waitFor({ timeout: 10000 })
   assert.equal(await page.getByRole('alertdialog').count(), 0, 'reminder does not come back')
+})
 
 await step('swapping in an exercise that is planned later keeps both slots independent', async () => {
+  await page.getByRole('link', { name: 'Exit' }).click().catch(() => page.getByRole('button', { name: 'Exit' }).click())
   await page.getByRole('link', { name: 'Today' }).click()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   const before = new Set(workouts.map((w) => w.id))
