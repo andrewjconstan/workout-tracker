@@ -533,6 +533,31 @@ await step('swapping in an exercise that is planned later keeps both slots indep
   assert.deepEqual(nums, [1, 51], 'second slot is stored in its own range')
 })
 
+await step('an exercise can be added in the middle of a workout and logged', async () => {
+  await page.getByRole('link', { name: 'Exit' }).click().catch(() => page.getByRole('button', { name: 'Exit' }).click())
+  await page.getByRole('link', { name: 'Today' }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  const before = new Set(workouts.map((w) => w.id))
+  await page.locator('.card', { hasText: 'Push focus' }).getByRole('button', { name: /Start/ }).click()
+  await exName().filter({ hasText: 'Incline Dumbbell Press' }).waitFor({ timeout: 10000 })
+  await page.getByRole('button', { name: '+ Exercise' }).click()
+  await page.getByLabel('Exercise to add').selectOption('e-tricep')
+  await page.locator('label', { hasText: /^Sets/ }).locator('select').selectOption('1')
+  await page.getByRole('button', { name: 'Do it now' }).click()
+  await exName().filter({ hasText: 'Bent Over Dumbbell Tricep Extension' }).waitFor()
+  await weightInput().fill('15')
+  await repsInput().fill('12')
+  await page.getByRole('button', { name: 'Next' }).click()
+  // Back to the planned exercise, which was not skipped or done.
+  await exName().filter({ hasText: 'Incline Dumbbell Press' }).waitFor()
+  const wk = workouts.find((w) => !before.has(w.id))
+  await eventually(
+    async () => sets.some((x) => x.workout_id === wk.id && x.exercise_id === 'e-tricep' && x.reps === 12),
+    'added exercise set recorded',
+  )
+  assert.equal(sets.filter((x) => x.workout_id === wk.id && x.exercise_id === 'e-incline').length, 0)
+})
+
 await step('no runtime errors in the browser', async () => {
   assert.deepEqual(pageErrors, [])
 })

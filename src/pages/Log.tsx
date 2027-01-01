@@ -18,6 +18,30 @@ import type { Block, Exercise, Routine, RoutineSlot, SetRow, Workout } from '../
 const ON_CONFLICT = 'workout_id,exercise_id,block,set_number'
 const setKey = (exerciseId: string, block: Block, n: number) => `${exerciseId}|${block}|${n}`
 
+interface AddedExercise {
+  id: string
+  exercise_id: string
+  sets: number
+  group: number
+}
+
+/** An exercise added mid-workout behaves like a one-exercise superset group. */
+function addedToSlot(a: AddedExercise): RoutineSlot {
+  return {
+    id: `added-${a.id}`,
+    routine_id: '',
+    exercise_id: a.exercise_id,
+    block: 'superset',
+    superset_group: a.group,
+    position: 1,
+    location: 'both',
+    target_sets: a.sets,
+    rep_min: null,
+    rep_max: null,
+    note: null,
+  }
+}
+
 export default function Log() {
   const { workoutId } = useParams()
   if (!workoutId) return null
@@ -44,7 +68,10 @@ function LogInner({ workoutId }: { workoutId: string }) {
   const [subs, setSubs] = useLocalState<Record<string, string>>(`wt-subs-${workoutId}`, {})
   const [skipped, setSkipped] = useLocalState<string[]>(`wt-skipped-${workoutId}`, [])
   const [extra, setExtra] = useLocalState<Record<string, number>>(`wt-extra-${workoutId}`, {})
+  // Exercises added during this workout (not part of the routine).
+  const [added, setAdded] = useLocalState<AddedExercise[]>(`wt-added-${workoutId}`, [])
   const [stripCount] = useLocalState<number>('wt-strip-count', 5)
+  const allSlots = useMemo(() => [...slots, ...added.map(addedToSlot)], [slots, added])
   const [restHints] = useLocalState<boolean>(REST_HINTS_KEY, true)
 
   const [focusKey, setFocusKey] = useState<string | null>(null)
@@ -52,6 +79,9 @@ function LogInner({ workoutId }: { workoutId: string }) {
   const [reps, setReps] = useState('')
   const [marker, setMarker] = useState('')
   const [showSwap, setShowSwap] = useState(false)
+  const [showAdd, setShowAdd] = useState(false)
+  const [addChoice, setAddChoice] = useState('')
+  const [addSets, setAddSets] = useState(3)
   const [guideId, setGuideId] = useState<string | null>(null)
   const [showFinisher, setShowFinisher] = useState(false)
   const [showFinish, setShowFinish] = useState(false)
@@ -179,9 +209,9 @@ function LogInner({ workoutId }: { workoutId: string }) {
 
   useEffect(() => {
     if (loading) return
-    const ids = new Set<string>([...slots.map((s) => s.exercise_id), ...Object.values(subs)])
+    const ids = new Set<string>([...allSlots.map((s) => s.exercise_id), ...Object.values(subs)])
     void ensureHistory([...ids])
-  }, [loading, slots, subs, ensureHistory])
+  }, [loading, allSlots, subs, ensureHistory])
 
   // ---- saving ------------------------------------------------------------
 
@@ -275,7 +305,7 @@ function LogInner({ workoutId }: { workoutId: string }) {
   // ---- derived state -----------------------------------------------------
 
   const location = workout?.location ?? 'office'
-  const steps = useMemo(() => buildSteps(slots, location, extra), [slots, location, extra])
+  const steps = useMemo(() => buildSteps(allSlots, location, extra), [allSlots, location, extra])
   const finishers = useMemo(() => finisherSlots(slots, location), [slots, location])
   const setsByKey = useMemo(() => new Map(sets.map((s) => [setKey(s.exercise_id, s.block, s.set_number), s])), [sets])
 
@@ -400,6 +430,20 @@ function LogInner({ workoutId }: { workoutId: string }) {
     setFocusKey(null)
   }
 
+  function addExercise(startNow: boolean) {
+    if (!addChoice) return
+    // "Start now" runs it before the rest of the current group; otherwise it goes after everything planned.
+    const group = startNow && step ? step.group - 0.5 + added.length * 0.001 : 1000 + added.length
+    setAdded((prev) => [
+      ...prev,
+      { id: Date.now().toString(36), exercise_id: addChoice, sets: addSets, group },
+    ])
+    setShowAdd(false)
+    setAddChoice('')
+    setFocusKey(null)
+    setError(null)
+  }
+
   function swapTo(newId: string) {
     if (!step) return
     setSubs((prev) => {
@@ -457,10 +501,39 @@ function LogInner({ workoutId }: { workoutId: string }) {
 
   const exerciseOptions = [...exercises.values()].filter((e) => !e.archived).sort((a, b) => a.name.localeCompare(b.name))
   const suggested = suggestSwaps(exercise, exerciseOptions, location)
+  const addOptions = exerciseOptions.filter((o) => !o.only_at || o.only_at === location)
   const groupSteps = step ? steps.filter((s) => s.group === step.group) : []
   const exerciseNumber = step ? groupSteps.filter((s) => s.round === step.round).findIndex((s) => s.key === step.key) + 1 : 0
   const groupMembers = step ? [...new Set(groupSteps.map((s) => s.slot.id))].length : 0
   const loggedSteps = steps.filter(isDone).length
+
+  const addPanel = showAdd && (
+    <div className="card stack" style={{ marginTop: 8 }}>
+      <label>
+        Exercise to add
+        <select value={addChoice} onChange={(e) => setAddChoice(e.target.value)}>
+          <option value="">Choose an exercise…</option>
+          {addOptions.map((o) => (
+            <option key={o.id} value={o.id}>{o.name}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Sets
+        <select value={addSets} onChange={(e) => setAddSets(Number(e.target.value))}>
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <div className="row wrap">
+        {step && <button className="primary" disabled={!addChoice} onClick={() => addExercise(true)}>Do it now</button>}
+        <button disabled={!addChoice} onClick={() => addExercise(false)}>Add to the end</button>
+        <button className="small" onClick={() => setShowAdd(false)}>Cancel</button>
+      </div>
+    </div>
+  )
+
   const supersetsDone = !step
   const showFinishers = (supersetsDone || showFinisher) && finishers.length > 0
 
@@ -551,7 +624,10 @@ function LogInner({ workoutId }: { workoutId: string }) {
             <button className="small" onClick={skipStep}>Skip</button>
             <button className="small" onClick={() => setShowSwap((v) => !v)}>Swap exercise</button>
             <button className="small" onClick={addRound}>+ Round</button>
+            <button className="small" onClick={() => setShowAdd((v) => !v)}>+ Exercise</button>
           </div>
+
+          {addPanel}
 
           {showSwap && (
             <label style={{ marginTop: 8 }}>
@@ -602,7 +678,9 @@ function LogInner({ workoutId }: { workoutId: string }) {
           <div className="row wrap">
             <button className="small" onClick={goBack}>Back</button>
             <button className="small" onClick={addRound}>+ Round</button>
+            <button className="small" onClick={() => setShowAdd((v) => !v)}>+ Exercise</button>
           </div>
+          {addPanel}
         </div>
       )}
 
